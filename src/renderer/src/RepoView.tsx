@@ -1352,10 +1352,20 @@ export function RepoView({ repo, active, settings, accountCount, accountsVersion
   )
 }
 
-/** Vertical split with a draggable divider; the bottom pane is hidden when empty. */
+/**
+ * Vertical split with a draggable divider; the bottom pane is hidden when empty.
+ * The bottom pane opens as tall as it goes (the stylesheet keeps a strip of the top pane in view)
+ * and holds a dragged height only until it closes.
+ */
 function SplitPane({ top, bottom }: { top: ReactNode; bottom: ReactNode }) {
-  const [bottomHeight, setBottomHeight] = useState(320)
+  /** The dragged height, or null for as tall as it goes. */
+  const [bottomHeight, setBottomHeight] = useState<number | null>(null)
   const container = useRef<HTMLDivElement>(null)
+  const open = Boolean(bottom)
+
+  useEffect(() => {
+    if (!open) setBottomHeight(null)
+  }, [open])
 
   const startDrag = (event: PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -1372,7 +1382,7 @@ function SplitPane({ top, bottom }: { top: ReactNode; bottom: ReactNode }) {
       {bottom && (
         <>
           <div className="split-divider" role="separator" aria-orientation="horizontal" onPointerDown={startDrag} onPointerMove={drag} />
-          <div className="split-bottom" style={{ height: bottomHeight }}>
+          <div className="split-bottom" style={{ height: bottomHeight ?? '100%' }}>
             {bottom}
           </div>
         </>

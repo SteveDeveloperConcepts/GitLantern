@@ -87,7 +87,8 @@ export function CommitGraph({
     scrolledTo.current = selectedHash
     const top = index * ROW_HEIGHT
     if (top < element.scrollTop || top + ROW_HEIGHT > element.scrollTop + element.clientHeight) {
-      element.scrollTop = top - element.clientHeight / 2
+      // The middle of the row in the middle of the list: with details open there may be room for one row.
+      element.scrollTop = top - (element.clientHeight - ROW_HEIGHT) / 2
     }
   }, [selectedHash, commits])
 
@@ -177,7 +178,7 @@ export function CommitGraph({
     const element = scrollRef.current
     const top = commits.indexOf(next) * ROW_HEIGHT
     if (element && (top < element.scrollTop || top + ROW_HEIGHT > element.scrollTop + element.clientHeight)) {
-      element.scrollTop = top - element.clientHeight / 2
+      element.scrollTop = top - (element.clientHeight - ROW_HEIGHT) / 2
     }
   }
 

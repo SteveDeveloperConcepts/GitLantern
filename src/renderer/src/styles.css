@@ -609,6 +609,8 @@ button.chip:hover {
 .split-bottom {
   flex: none;
   min-height: 0;
+  /* The top pane and the divider keep 120px, as the drag in SplitPane does. */
+  max-height: calc(100% - 120px);
   background: var(--bg-panel);
 }
 
