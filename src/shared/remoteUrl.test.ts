@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { credentialOrigin, parseRemoteUrl, repoNameFromUrl, serviceName, toHttpsUrl, toSshUrl } from './remoteUrl'
+import { credentialOrigin, parseRemoteUrl, repoAddress, repoNameFromUrl, repoPath, serviceName, toHttpsUrl, toSshUrl } from './remoteUrl'
 
 describe('parseRemoteUrl', () => {
   it('reads HTTPS, SSH, scp-style and local addresses', () => {
@@ -44,5 +44,22 @@ describe('conversions', () => {
     expect(credentialOrigin('git@github.com:a/b.git')).toBeNull()
     expect(serviceName('git@ssh.dev.azure.com:v3/o/p/r')).toBe('Azure DevOps')
     expect(serviceName('https://git.example.com/a.git')).toBe('git.example.com')
+  })
+
+  it('names one repository the same way however it’s addressed', () => {
+    const web = { host: 'github.com', path: 'acme/web' }
+    expect(repoAddress('https://github.com/Acme/Web.git')).toEqual(web)
+    expect(repoAddress('https://github.com/acme/web')).toEqual(web)
+    expect(repoAddress('git@github.com:acme/web.git')).toEqual(web)
+    expect(repoAddress('ssh://git@github.com:22/acme/web.git')).toEqual(web)
+    // What Git LFS signs in to, and an address that names its user.
+    expect(repoAddress('https://github.com/acme/web.git/info/lfs')).toEqual(web)
+    expect(repoAddress('https://Priya@github.com/acme/web.git')).toEqual({ ...web, user: 'Priya' })
+    expect(repoAddress('https://git.example.com:8443/team/sub/api.git')).toEqual({ host: 'git.example.com:8443', path: 'team/sub/api' })
+    expect(repoAddress('git@ssh.dev.azure.com:v3/org/proj/repo')).toEqual({ host: 'dev.azure.com', path: 'org/proj/_git/repo' })
+    expect(repoAddress('https://github.com')).toEqual({ host: 'github.com', path: '' })
+    expect(repoAddress('C:\\repos\\app')).toBeNull()
+    // git writes a space in its prompt as %20; a remote may have either.
+    expect(repoPath('org/My%20Project/_git/repo')).toBe(repoPath('org/My Project/_git/repo'))
   })
 })

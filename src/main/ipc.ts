@@ -5,9 +5,10 @@ import path from 'node:path'
 import { clipboard, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { Events, Invoke } from '../shared/ipc'
 import { PROVIDERS, providerInfo, type ProviderId } from '../shared/providers'
-import { parseRemoteUrl, serviceName } from '../shared/remoteUrl'
+import { parseRemoteUrl, repoAddress, serviceName } from '../shared/remoteUrl'
 import type {
   AccountInput,
+  AccountMatch,
   AiSettings,
   AskPassAnswer,
   NewPullRequest,
@@ -304,14 +305,24 @@ export function registerIpc(ctx: Context): void {
   function remoteInfo(remote: { name: string; fetchUrl: string; pushUrl: string }): RemoteInfo {
     const parsed = parseRemoteUrl(remote.fetchUrl)
     const https = parsed?.protocol === 'https' || parsed?.protocol === 'http'
-    const account = https && parsed ? ctx.accounts.findByHost(parsed.host) : undefined
+    const choice = ctx.accounts.pickUrl(remote.fetchUrl)
+    // A guess is checked with the service behind the scenes, so listing remotes never waits for the
+    // network. The renderer hears (accountsChanged) if that comes to another account.
+    if (choice?.how === 'usual' || choice?.how === 'default') void ctx.accounts.resolveUrl(remote.fetchUrl).catch(() => {})
+    const choices = choice ? ctx.accounts.forHost(choice.account.host) : []
     return {
       ...remote,
       protocol: parsed?.protocol ?? 'unknown',
       service: serviceLabel(remote.fetchUrl),
-      accountLogin: account?.login ?? null
+      accountLogin: https ? (choice?.account.login ?? null) : null,
+      ...(choice && choices.length > 1
+        ? { accounts: { current: choice.account.id, chosen: choice.how === 'chosen', choices: choices.map(({ id, login }) => ({ id, login })) } }
+        : {})
     }
   }
+
+  // Asking a service which account a repository uses can change what the remotes show.
+  ctx.accounts.onLearned = () => ctx.getWindow()?.webContents.send(Events.accountsChanged)
 
   function knownRepo(value: unknown): string {
     const repoPath = path.resolve(str(value, 'repository path'))
@@ -400,14 +411,24 @@ export function registerIpc(ctx: Context): void {
     if (appStore) return saved.find((folder) => folder && ctx.folders.reachable(folder, true)) ?? ''
     return saved.find(Boolean) ?? path.join(os.homedir(), 'Code')
   })
-  handle(Invoke.repoClone, async (url, parentFolder) => {
+  handle(Invoke.repoClone, async (url, parentFolder, accountId) => {
+    const address = str(url, 'address')
     const parent = path.resolve(str(parentFolder, 'folder'))
     if (appStore && !ctx.folders.reachable(parent, true)) {
       throw new Error('macOS only lets GitLantern write in folders you choose. Pick the folder to clone into with Browse….')
     }
-    const target = await git.clone(str(url, 'address'), parent, (progress) =>
-      ctx.getWindow()?.webContents.send(Events.cloneProgress, progress)
-    )
+    // Picked from an account's own list, or with an account chosen in the dialog: the repository signs
+    // in with that account, now and from here on. A clone that fails leaves things as they were.
+    const account = typeof accountId === 'string' && accountId ? accountId : null
+    const before = account ? ctx.accounts.pickUrl(address) : undefined
+    if (account) ctx.accounts.choose(address, account)
+    let target: string
+    try {
+      target = await git.clone(address, parent, (progress) => ctx.getWindow()?.webContents.send(Events.cloneProgress, progress))
+    } catch (error) {
+      if (account) ctx.accounts.choose(address, before?.how === 'chosen' ? before.account.id : null)
+      throw error
+    }
     ctx.settings.setCloneFolder(parent)
     return openRepo(target)
   })
@@ -463,10 +484,24 @@ export function registerIpc(ctx: Context): void {
   handle(Invoke.remotesSetUrl, (repo, name, url) => git.setRemoteUrl(knownRepo(repo), str(name, 'name'), str(url, 'address')))
   handle(Invoke.remotesRemove, (repo, name) => git.removeRemote(knownRepo(repo), str(name, 'name')))
   handle(Invoke.remotesTest, (url) => git.testRemote(str(url, 'address'), os.homedir()))
+  handle(Invoke.remotesSetAccount, async (repo, name, accountId) => {
+    const remote = (await git.remotes(knownRepo(repo))).find((r) => r.name === name)
+    if (!remote) throw new Error('That remote isn’t there any more')
+    const id = accountId === null ? null : str(accountId, 'account')
+    ctx.accounts.choose(remote.fetchUrl, id)
+    // A push address of its own is the same repository when it's on the same server.
+    const server = repoAddress(remote.fetchUrl)?.host
+    if (remote.pushUrl !== remote.fetchUrl && server && repoAddress(remote.pushUrl)?.host === server) ctx.accounts.choose(remote.pushUrl, id)
+  })
 
   handle(Invoke.accountsList, () => ctx.accounts.list())
   handle(Invoke.accountsConnect, (input) => ctx.accounts.connect(accountInput(input)))
   handle(Invoke.accountsRemove, (id) => ctx.accounts.remove(str(id, 'account')))
+  handle(Invoke.accountsSetDefault, (id) => ctx.accounts.setDefault(str(id, 'account')))
+  handle(Invoke.accountsForUrl, async (url): Promise<AccountMatch | null> => {
+    const choice = await ctx.accounts.resolveUrl(str(url, 'address'))
+    return choice ? { id: choice.account.id, login: choice.account.login, how: choice.how } : null
+  })
   handle(Invoke.accountsRepos, (id) => ctx.accounts.repos(str(id, 'account')))
   handle(Invoke.accountsBrowserSignInHosts, () => ctx.accounts.browserSignInHosts())
 

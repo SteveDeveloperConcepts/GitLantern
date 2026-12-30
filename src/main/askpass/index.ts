@@ -66,9 +66,10 @@ export async function setupAskPass(options: {
 
   const server = await startAskPassServer({
     onPrompt: async (prompt) => {
-      // A connected account for this server answers HTTPS prompts without asking.
+      // A connected account for this server answers HTTPS prompts without asking. With several accounts
+      // there, the prompt's repository decides which: both prompts of one sign-in come to the same one.
       const credential = parseCredentialPrompt(prompt)
-      const account = credential ? options.accounts.findByHost(credential.host) : undefined
+      const account = credential ? (await options.accounts.resolve(credential))?.account : undefined
       if (credential && account) {
         const answer = credential.kind === 'username' ? account.gitUsername : await options.accounts.freshToken(account.id)
         if (answer) return answer

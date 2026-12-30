@@ -74,6 +74,7 @@ PULL REQUESTS AND REVIEWS
 
 ANY GIT SERVICE
 • Connect an account with an access token. GitLantern links straight to the page that makes one, and stores it encrypted with the macOS Keychain.
+• Several accounts on one service, such as a personal and a work GitHub: each repository signs in with the account that fits, and you can switch it with one click.
 • Clone from any HTTPS or SSH address, or pick from the repositories in your connected accounts.
 • Fetch, pull and push, with counts of what's waiting, refused pushes explained in plain words, and force pushes that never throw away someone else's commits.
 • Bring your SSH keys in with one click, or create a new one.
@@ -186,6 +187,7 @@ PULL REQUESTS AND REVIEWS
 ANY GIT SERVICE
 • Connect an account with an access token. GitLantern links straight to the page that makes one, and stores it encrypted by Windows.
 • Once a server is connected, GitLantern answers Git's sign-in prompts for it: no more password prompts.
+• Several accounts on one service, such as a personal and a work GitHub: each repository signs in with the account that fits, and you can switch it with one click.
 • Clone from any HTTPS or SSH address, or pick from the repositories in your connected accounts.
 • Fetch, pull and push, with counts of what's waiting, refused pushes explained in plain words, and force pushes that never throw away someone else's commits.
 • See your SSH key, create one, and test that a server accepts it. PuTTY keys are converted for you.

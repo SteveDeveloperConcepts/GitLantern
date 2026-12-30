@@ -52,7 +52,7 @@ function mockApi(routes: Record<string, unknown>): Call[] {
 
 function accountsFor(account: Account): AccountStore {
   const store = {
-    findByUrl: (url: string) => (url.includes(account.host) ? account : undefined),
+    resolveUrl: async (url: string) => (url.includes(account.host) ? { account, how: 'only' } : undefined),
     freshToken: async () => 'token'
   }
   return store as unknown as AccountStore

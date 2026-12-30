@@ -288,6 +288,42 @@ export function repoApi(account: ApiAccount, url: string): RepoApi | null {
   }
 }
 
+/** What an account may do with a repository: push to it, only read it, or not see it at all. */
+export type RepoAccess = 'write' | 'read' | 'none'
+
+/** GitLab's access levels from Developer up may push. */
+const GITLAB_DEVELOPER = 30
+
+/**
+ * Ask the service what this account may do with the repository at `url`, to choose between several
+ * accounts on one server. Null when it can't be told: a service without such a call (or one that
+ * doesn't say who may push), or no answer from it.
+ */
+export async function repoAccess(account: ApiAccount, token: string, url: string): Promise<RepoAccess | null> {
+  if (account.provider === 'azure' || account.provider === 'generic') return null
+  const api = repoApi(account, url)
+  if (!api) return null
+  let repo: Json
+  try {
+    repo = obj(await getJson(account, token, api.base))
+  } catch (error) {
+    // A refusal means this account can't use it; anything else (offline, a server error) says nothing.
+    return error instanceof ServiceError && [401, 403, 404].includes(error.status) ? 'none' : null
+  }
+  const permissions = obj(repo.permissions)
+  switch (account.provider) {
+    case 'gitlab': {
+      const level = Math.max(Number(obj(permissions.project_access).access_level) || 0, Number(obj(permissions.group_access).access_level) || 0)
+      return level >= GITLAB_DEVELOPER ? 'write' : 'read'
+    }
+    case 'bitbucket':
+      // The repository itself doesn't say who may push.
+      return 'read'
+    default:
+      return permissions.push === true || permissions.admin === true ? 'write' : 'read'
+  }
+}
+
 const WIP_TITLE = /^\s*(\[?(wip|draft)\]?:?)\s/i
 const branchName = (ref: string): string => ref.replace(/^refs\/heads\//, '')
 

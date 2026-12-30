@@ -27,43 +27,73 @@ export function ConnectionsDialog({ onClose, onChanged, initialProvider }: Props
   useEffect(() => {
     void api.accounts.browserSignInHosts().then(setBrowserHosts)
   }, [])
+  const changed = () => {
+    reload()
+    onChanged()
+  }
+  /** A server's accounts, its default first; "default" only means something where there are several. */
+  const onHost = (host: string) => accounts.filter((a) => a.host === host)
 
   return (
     <Modal title="Git services" onClose={onClose} className="modal-split">
       <div className="connections">
         <section className="connections-main">
-          <p className="dim intro">Connect an account once and GitLantern answers sign-in prompts for that server automatically.</p>
+          <p className="dim intro">
+            Connect an account once and GitLantern answers sign-in prompts for that server automatically. Connect as many as you like,
+            several on one service included: each repository signs in with the account that can use it.
+          </p>
 
           {accounts.length > 0 && (
             <div className="stack">
               <h3>Connected</h3>
-              {accounts.map((account) => (
-                <div key={account.id} className="account-row">
-                  <span className={`account-badge provider-${account.provider}`}>{SHORT[account.provider]}</span>
-                  <span className="account-text">
-                    <strong>{account.login}</strong>
-                    <span className="dim">
-                      {providerInfo(account.provider).name} · {account.host}
-                      {account.organization ? ` · ${account.organization}` : ''}
-                      {account.oauth ? ' · signed in with the browser' : ''}
+              {accounts.map((account) => {
+                const several = onHost(account.host).length > 1
+                const isDefault = onHost(account.host)[0]?.id === account.id
+                return (
+                  <div key={account.id} className="account-row">
+                    <span className={`account-badge provider-${account.provider}`}>{SHORT[account.provider]}</span>
+                    <span className="account-text">
+                      <strong>
+                        {account.login}
+                        {several && isDefault && (
+                          <span
+                            className="chip small chip-ok account-default"
+                            title={`Used for ${account.host} repositories that none of your accounts there owns or can push to`}
+                          >
+                            Default
+                          </span>
+                        )}
+                      </strong>
+                      <span className="dim">
+                        {providerInfo(account.provider).name} · {account.host}
+                        {account.organization ? ` · ${account.organization}` : ''}
+                        {account.oauth ? ' · signed in with the browser' : ''}
+                      </span>
                     </span>
-                  </span>
-                  <span className="status-ok">
-                    <span className="dot ok" /> Connected
-                  </span>
-                  <button
-                    onClick={() => {
-                      if (!window.confirm(`Disconnect ${account.login} on ${account.host}? Its token is deleted from this computer.`)) return
-                      void api.accounts.remove(account.id).then(() => {
-                        reload()
-                        onChanged()
-                      })
-                    }}
-                  >
-                    Remove
-                  </button>
-                </div>
-              ))}
+                    {several && !isDefault ? (
+                      <button
+                        className="link"
+                        title={`Use ${account.login} for ${account.host} repositories that none of your accounts there owns or can push to`}
+                        onClick={() => void api.accounts.setDefault(account.id).then(changed)}
+                      >
+                        Make default
+                      </button>
+                    ) : (
+                      <span className="status-ok">
+                        <span className="dot ok" /> Connected
+                      </span>
+                    )}
+                    <button
+                      onClick={() => {
+                        if (!window.confirm(`Disconnect ${account.login} on ${account.host}? Its token is deleted from this computer.`)) return
+                        void api.accounts.remove(account.id).then(changed)
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                )
+              })}
             </div>
           )}
 
@@ -88,11 +118,11 @@ export function ConnectionsDialog({ onClose, onChanged, initialProvider }: Props
               key={provider}
               provider={provider}
               browserHosts={browserHosts}
+              accounts={accounts}
               onCancel={() => setProvider(null)}
               onConnected={() => {
                 setProvider(null)
-                reload()
-                onChanged()
+                changed()
               }}
             />
           ) : (
@@ -105,6 +135,10 @@ export function ConnectionsDialog({ onClose, onChanged, initialProvider }: Props
               <p>
                 <strong>SSH addresses</strong> (git@…) use your SSH key. Add the public key to each service once and every push and pull
                 just works.
+              </p>
+              <p>
+                <strong>Several accounts on one service</strong>, say a personal and a work GitHub: connect each with its own token. A
+                repository uses the account that owns it or can push to it, and you can switch it under Remotes at any time.
               </p>
               <p className="dim">Any Git server works. Use “Other Git server” if yours isn’t listed.</p>
             </div>
@@ -119,11 +153,13 @@ interface ConnectFormProps {
   provider: ProviderId
   /** Servers with browser sign-in. */
   browserHosts: string[]
+  /** The accounts already connected. */
+  accounts: Account[]
   onCancel(): void
   onConnected(): void
 }
 
-function ConnectForm({ provider, browserHosts, onCancel, onConnected }: ConnectFormProps) {
+function ConnectForm({ provider, browserHosts, accounts, onCancel, onConnected }: ConnectFormProps) {
   const info = providerInfo(provider)
   const [host, setHost] = useState(info.defaultHost)
   const [token, setToken] = useState('')
@@ -139,6 +175,9 @@ function ConnectForm({ provider, browserHosts, onCancel, onConnected }: ConnectF
   // GitLab's and Gitea's sign-in comes back to a server on 127.0.0.1, which the App Store version can't run.
   const browserSignIn =
     info.browserSignIn !== undefined && !(api.appStore && info.browserSignIn === 'browser') && browserHosts.includes(normalizeHost(host))
+
+  // Another account on a server that has one is added beside it, which is worth saying before it's connected.
+  const already = accounts.filter((a) => a.host === normalizeHost(host)).map((a) => a.login)
 
   const tokenUrl = info.tokenUrl(normalizeHost(host), organization.trim() || undefined)
   const ready =
@@ -217,6 +256,12 @@ function ConnectForm({ provider, browserHosts, onCancel, onConnected }: ConnectF
       }}
     >
       <h3 className="form-title">Connect {info.name}</h3>
+      {already.length > 0 && (
+        <p className="field-hint">
+          Already connected as {already.join(', ')}. Another account’s token adds it alongside
+          {browserSignIn ? '; signing in with the browser connects the account your browser is signed in to' : ''}.
+        </p>
+      )}
       {browserSignIn && (
         <>
           <button type="button" className="primary large" onClick={() => void signIn()}>

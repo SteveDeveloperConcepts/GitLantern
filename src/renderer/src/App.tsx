@@ -43,6 +43,8 @@ export function App() {
 
   const reloadAccounts = useCallback(() => void api.accounts.list().then((list) => setAccountCount(list.length)), [])
   useEffect(reloadAccounts, [reloadAccounts])
+  // Which of several accounts a repository uses can settle behind the scenes, once its service has answered.
+  useEffect(() => api.accounts.onChanged(() => setAccountsVersion((n) => n + 1)), [])
 
   // The update may have been found before this window loaded, so ask as well as listen.
   useEffect(() => {

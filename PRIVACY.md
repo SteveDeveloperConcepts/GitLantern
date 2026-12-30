@@ -1,6 +1,6 @@
 # GitLantern privacy policy
 
-*Last updated: 29 October 2026*
+*Last updated: 30 December 2026*
 
 GitLantern is a Git client that runs on your computer. It has no GitLantern account and no server of its
 own, and it doesn't collect, sell or share any information about you. This page explains what it keeps on
@@ -17,7 +17,8 @@ developer.
 GitLantern keeps its own files in a folder on your computer (the README lists where, for each system):
 
 - **Settings:** your recent repositories and open tabs, workspaces, and everything you choose in Settings.
-- **Connected accounts:** which Git services you've connected, with the server and your username.
+- **Connected accounts:** which Git services you've connected, with the server and your username, and,
+  where you've connected several accounts on one service, which of them each repository uses.
 - **Secrets:** the access tokens for those accounts, your AI API key if you set one, and answers to Git or
   SSH prompts you chose to remember. They're encrypted by your operating system (Windows DPAPI, the macOS
   Keychain or the Linux keyring), so they can't be read on another computer or by another user.
@@ -32,7 +33,9 @@ Only in these cases, and only to the places named:
   it would from the command line.
 - **Git services you connect** (such as GitHub, GitLab, Bitbucket, Azure DevOps or Gitea): to check a token
   when you connect it, list your repositories or pull requests, show a pull request and send your review
-  comments. These requests go straight from your computer to that service, with your token.
+  comments. If you've connected several accounts on one service, GitLantern also asks that service which
+  of them may use a repository of yours there, to sign in with the right one. These requests go straight
+  from your computer to that service, with your token.
 - **AI commit messages, if you set them up:** when you click the AI button, the staged changes are sent to
   the provider you chose in Settings (such as Anthropic, OpenAI or a server of your own), with your own API
   key. Nothing is sent until you click it.

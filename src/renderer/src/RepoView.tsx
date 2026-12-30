@@ -184,6 +184,14 @@ export function RepoView({ repo, active, settings, accountCount, accountsVersion
     api.git.identity(repo.path).then(setIdentity, () => setIdentity(null))
   }, [repo.path, configVersion])
 
+  // Accounts were connected or removed, or one was matched to this repository: its remotes may sign in differently now.
+  const accountsSeen = useRef(accountsVersion)
+  useEffect(() => {
+    if (accountsSeen.current === accountsVersion) return
+    accountsSeen.current = accountsVersion
+    void refresh()
+  }, [accountsVersion, refresh])
+
   // A bisect that ended (here or in a terminal) leaves nothing to report.
   useEffect(() => {
     if (status && !status.bisect) setBisectStep(null)
@@ -1189,6 +1197,14 @@ export function RepoView({ repo, active, settings, accountCount, accountsVersion
                 onAdd={(name, url) => run('Adding remote', (path) => api.remotes.add(path, name, url), `Added remote ${name}`)}
                 onSetUrl={(name, url) => run('Updating remote', (path) => api.remotes.setUrl(path, name, url), `Updated ${name}`)}
                 onRemove={(name) => run('Removing remote', (path) => api.remotes.remove(path, name), `Removed ${name}`)}
+                onSetAccount={(name, accountId) => {
+                  const login = remotes.find((r) => r.name === name)?.accounts?.choices.find((a) => a.id === accountId)?.login
+                  void run(
+                    'Switching account',
+                    (path) => api.remotes.setAccount(path, name, accountId),
+                    login ? `${name} now signs in as ${login}` : `${name} now uses the account that fits it`
+                  ).then(() => setPullsVersion((n) => n + 1))
+                }}
               />
             )}
             {tab === 'pulls' && (

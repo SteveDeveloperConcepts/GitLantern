@@ -1,5 +1,5 @@
 import { providerInfo } from '../shared/providers'
-import { serviceName } from '../shared/remoteUrl'
+import { repoAddress, serviceName } from '../shared/remoteUrl'
 import type {
   Account,
   DraftComment,
@@ -37,7 +37,8 @@ async function lookUp(repo: string, accounts: AccountStore): Promise<{ list: Omi
   const remote = remotes.find((r) => r.name === 'origin') ?? remotes[0]
   if (!remote) return { list: { remote: null, service: '', noun: 'pull request', unavailable: 'no-remote', defaultBranch: null } }
 
-  const account = accounts.findByUrl(remote.fetchUrl)
+  // The account git itself signs in with for this remote: of several on one server, the one that can use the repository.
+  const account = (await accounts.resolveUrl(remote.fetchUrl))?.account
   const service = account ? providerInfo(account.provider).name : serviceName(remote.fetchUrl)
   const list: Omit<PullRequestList, 'items'> = {
     remote: remote.name,
@@ -127,7 +128,7 @@ async function hasReported(repo: string, tip: string, reported: string): Promise
  * through the pull ref the service keeps in the target repository, or (Bitbucket, Azure DevOps)
  * from the fork itself. When what's fetched is newer than what the service reported, it wins.
  */
-async function fetchHead(repo: string, accounts: AccountStore, found: Source, number: number, target: ReviewTarget): Promise<string> {
+async function fetchHead(repo: string, found: Source, number: number, target: ReviewTarget): Promise<string> {
   const { remote, account } = found
   const { pullRequest, headSha, forkUrl } = target
   const pullRef = FORK_REFS[account.provider]?.(number)
@@ -146,8 +147,8 @@ async function fetchHead(repo: string, accounts: AccountStore, found: Source, nu
     return fetchCommit(repo, await git.repoCredentialArgs(repo), remote.name, pullRef)
   }
   if (pullRef) return fetchCommit(repo, await git.repoCredentialArgs(repo), remote.name, pullRef)
-  // Only fetch from a fork on the same server and account: the address came from the service.
-  if (forkUrl && accounts.findByUrl(forkUrl)?.id === account.id) {
+  // Only fetch from a fork on the account's own server: the address came from the service.
+  if (forkUrl && repoAddress(forkUrl)?.host === account.host) {
     git.assertRemoteUrl(forkUrl)
     git.assertRevision(pullRequest.sourceBranch)
     try {
@@ -175,7 +176,7 @@ export async function detail(repo: string, accounts: AccountStore, number: numbe
   // The target branch first: fetching it rewrites FETCH_HEAD, which the head may be read from.
   await git.fetchBranch(repo, remote.name, pullRequest.targetBranch)
   const targetTip = await commitOf(repo, `refs/remotes/${remote.name}/${pullRequest.targetBranch}`)
-  const head = await fetchHead(repo, accounts, found, number, target)
+  const head = await fetchHead(repo, found, number, target)
   const merged = targetTip ? await runGit(['merge-base', targetTip, head], { cwd: repo, allowedExitCodes: [0, 1] }) : null
   const base = merged?.exitCode === 0 ? merged.stdout.trim() : ''
   if (!base) throw new Error(`#${number} has no history in common with ${pullRequest.targetBranch}, so there’s nothing to compare`)

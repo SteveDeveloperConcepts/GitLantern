@@ -215,6 +215,21 @@ export interface Account {
   expiresAt?: number
 }
 
+/**
+ * Why an account is the one a repository uses: it's the server's `only` one; the user has `chosen` it
+ * for this repository; the address is `named` after it (`https://user@host/…`); it's the repository's
+ * `owner`; the service said it has `access`; it's the `usual` one for this owner's repositories; or
+ * it's the server's `default`.
+ */
+export type AccountReason = 'only' | 'chosen' | 'named' | 'owner' | 'access' | 'usual' | 'default'
+
+/** The connected account GitLantern would sign in with for an address. */
+export interface AccountMatch {
+  id: string
+  login: string
+  how: AccountReason
+}
+
 /** Shown while a browser sign-in waits for the user. */
 export interface SignInProgress {
   /** The page the browser was sent to. */
@@ -345,6 +360,18 @@ export interface RemoteInfo {
   service: string
   /** Login of the connected account used for this remote over HTTPS, if any. */
   accountLogin: string | null
+  /** Set when the remote's server has several connected accounts to choose from. */
+  accounts?: RemoteAccounts
+}
+
+/** Which of a server's accounts a remote uses: for git over HTTPS, and for its pull requests either way. */
+export interface RemoteAccounts {
+  /** The id of the account in use. */
+  current: string
+  /** Whether the user picked it for this repository, rather than GitLantern working it out. */
+  chosen: boolean
+  /** The server's accounts, its default first. */
+  choices: { id: string; login: string }[]
 }
 
 export interface ConnectionTest {
@@ -744,8 +771,11 @@ export interface GitLanternApi {
     /** Folder picker for the clone destination. */
     pickFolder(): Promise<string | null>
     defaultCloneFolder(): Promise<string>
-    /** Clone `url` into a new folder inside `parentFolder` and open it. */
-    clone(url: string, parentFolder: string): Promise<RepoInfo>
+    /**
+     * Clone `url` into a new folder inside `parentFolder` and open it. `accountId` signs in with that
+     * account, and the repository keeps using it; without one GitLantern works out which to use.
+     */
+    clone(url: string, parentFolder: string, accountId?: string): Promise<RepoInfo>
     onCloneProgress(callback: (progress: CloneProgress) => void): () => void
     /** Open a submodule or worktree of an open repository: a path inside it, or one of its worktrees. */
     openRelated(repo: string, path: string): Promise<RepoInfo>
@@ -763,12 +793,21 @@ export interface GitLanternApi {
     remove(repo: string, name: string): Promise<void>
     /** Check that an address is reachable with the current credentials. */
     test(url: string): Promise<ConnectionTest>
+    /** Use this account for a remote's repository from now on; null lets GitLantern work it out again. */
+    setAccount(repo: string, name: string, accountId: string | null): Promise<void>
   }
   accounts: {
+    /** Connected accounts; a server's default account comes before its others. */
     list(): Promise<Account[]>
-    /** Verify the token with the service, then store it encrypted. */
+    /** Verify the token with the service, then store it encrypted. A login that's already connected is renewed; another is added. */
     connect(input: AccountInput): Promise<Account>
     remove(id: string): Promise<void>
+    /** Make an account its server's default: the one for repositories nothing else settles. */
+    setDefault(id: string): Promise<void>
+    /** The account GitLantern would sign in with for an address, asking the service if it has to; null when there's none. */
+    forUrl(url: string): Promise<AccountMatch | null>
+    /** Which account a repository uses changed behind the scenes (the service was asked). */
+    onChanged(callback: () => void): () => void
     repos(id: string): Promise<HostedRepo[]>
     /** Servers GitLantern can sign in to through the browser, instead of with a token. */
     browserSignInHosts(): Promise<string[]>

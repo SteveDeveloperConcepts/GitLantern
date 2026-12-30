@@ -15,9 +15,12 @@ export const Invoke = {
   remotesSetUrl: 'remotes:set-url',
   remotesRemove: 'remotes:remove',
   remotesTest: 'remotes:test',
+  remotesSetAccount: 'remotes:set-account',
   accountsList: 'accounts:list',
   accountsConnect: 'accounts:connect',
   accountsRemove: 'accounts:remove',
+  accountsSetDefault: 'accounts:set-default',
+  accountsForUrl: 'accounts:for-url',
   accountsRepos: 'accounts:repos',
   accountsBrowserSignInHosts: 'accounts:browser-sign-in-hosts',
   accountsSignIn: 'accounts:sign-in',
@@ -149,6 +152,7 @@ export const Events = {
   cloneProgress: 'repo:clone-progress',
   askpassRequest: 'askpass:request',
   signInProgress: 'accounts:sign-in-progress',
+  accountsChanged: 'accounts:changed',
   updateChanged: 'update:changed',
   settingsChanged: 'settings:changed'
 } as const

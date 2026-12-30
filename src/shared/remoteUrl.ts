@@ -59,6 +59,47 @@ export function credentialOrigin(input: string): string | null {
   return `${parsed.protocol}://${parsed.host}`
 }
 
+/** Which repository an address means, for choosing between several accounts on its server. */
+export interface RepoAddress {
+  /** Lower-cased host, with its port if the address has one. */
+  host: string
+  /** `owner/repo` in lower case: no `.git`, and nothing after it. Empty when the address names only the server. */
+  path: string
+  /** The user the address names (`https://user@host/…`), if any. */
+  user?: string
+}
+
+/** `Acme/Web.git/info/lfs` → `acme/web`: the same for every address git and Git LFS use for one repository. */
+export function repoPath(path: string): string {
+  const segments = path.split('/').filter(Boolean)
+  const end = segments.findIndex((segment) => /\.git$/i.test(segment))
+  return (end === -1 ? segments : segments.slice(0, end + 1))
+    .map((segment) => {
+      const name = segment.replace(/\.git$/i, '')
+      // git percent-encodes the path in its prompts ("My%20Project"); a remote may be written either way.
+      try {
+        return decodeURIComponent(name)
+      } catch {
+        return name
+      }
+    })
+    .join('/')
+    .toLowerCase()
+}
+
+/**
+ * The repository a remote address means. An SSH address gives the same answer as its HTTPS form, so
+ * a repository is known by one name however it's reached. Null for a local folder.
+ */
+export function repoAddress(input: string): RepoAddress | null {
+  const given = parseRemoteUrl(input)
+  const parsed = given?.protocol === 'ssh' ? parseRemoteUrl(toHttpsUrl(input) ?? '') : given
+  if (!given || !parsed || parsed.protocol === 'file') return null
+  // Over SSH the user is the server's own (`git@`), not an account.
+  const user = given.protocol === 'ssh' ? undefined : given.user
+  return { host: parsed.host, path: repoPath(parsed.path), ...(user ? { user } : {}) }
+}
+
 const AZURE_HTTPS_PATH = /^([^/]+)\/([^/]+)\/_git\/([^/]+)$/
 const AZURE_SSH_PATH = /^v3\/([^/]+)\/([^/]+)\/([^/]+)$/
 

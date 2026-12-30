@@ -35,7 +35,7 @@ const api: GitLanternApi = {
     onChanged: (callback) => subscribe<RepoChangedEvent>(Events.repoChanged, callback),
     pickFolder: () => call(Invoke.repoPickFolder),
     defaultCloneFolder: () => call(Invoke.repoDefaultCloneFolder),
-    clone: (url, parentFolder) => call(Invoke.repoClone, url, parentFolder),
+    clone: (url, parentFolder, accountId) => call(Invoke.repoClone, url, parentFolder, accountId),
     onCloneProgress: (callback) => subscribe<CloneProgress>(Events.cloneProgress, callback),
     openRelated: (repo, path) => call(Invoke.repoOpenRelated, repo, path),
     openKnown: (paths) => call(Invoke.repoOpenKnown, paths),
@@ -47,12 +47,16 @@ const api: GitLanternApi = {
     add: (repo, name, url) => call(Invoke.remotesAdd, repo, name, url),
     setUrl: (repo, name, url) => call(Invoke.remotesSetUrl, repo, name, url),
     remove: (repo, name) => call(Invoke.remotesRemove, repo, name),
-    test: (url) => call(Invoke.remotesTest, url)
+    test: (url) => call(Invoke.remotesTest, url),
+    setAccount: (repo, name, accountId) => call(Invoke.remotesSetAccount, repo, name, accountId)
   },
   accounts: {
     list: () => call(Invoke.accountsList),
     connect: (input) => call(Invoke.accountsConnect, input),
     remove: (id) => call(Invoke.accountsRemove, id),
+    setDefault: (id) => call(Invoke.accountsSetDefault, id),
+    forUrl: (url) => call(Invoke.accountsForUrl, url),
+    onChanged: (callback) => subscribe<void>(Events.accountsChanged, callback),
     repos: (id) => call(Invoke.accountsRepos, id),
     browserSignInHosts: () => call(Invoke.accountsBrowserSignInHosts),
     signIn: (provider, host) => call(Invoke.accountsSignIn, provider, host),

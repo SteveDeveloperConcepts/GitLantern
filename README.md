@@ -109,6 +109,10 @@ installed, so your existing config, hooks, signing keys and credential managers 
   github.com. Tokens that expire are renewed automatically.
 - **No more password prompts:** once a server is connected, GitLantern answers Git's sign-in requests
   for it automatically, for clone, fetch, pull and push.
+- **Several accounts on one service:** connect a personal and a work GitHub (or any number of accounts
+  on any server), each with its own token. Every repository signs in with the account that owns it or
+  can push to it, without being told, and the **Remotes** tab switches a repository to another account
+  with one click.
 - **Clone from anywhere:** paste any HTTPS or SSH address, or browse and filter the repositories in your
   connected accounts and clone with one click. Progress is shown as it downloads.
 - **Fetch, pull and push:** fetch all remotes (by hand, or every few minutes in the background), pull and
@@ -263,6 +267,12 @@ Builds for the Microsoft Store and the Mac App Store are covered in [docs/RELEAS
    **Connect a Git service** on the start screen) and pick your service. Click the link to its token
    page, create a token with the permissions shown, paste it in and click **Connect**. Using SSH
    instead? The same dialog shows your SSH key, creates one if you need it and tests it.
+   **More than one account on a service**, such as a personal and a work GitHub? Connect each one the
+   same way, with its own token. GitLantern then picks the account for each repository: the one whose
+   name the repository is under, or else the one the service says can push to it. Where neither settles
+   it, the service's **Default** account is used (**Make default** changes which one that is). To use a
+   different account for one repository, pick it next to **Signed in as** on the **Remotes** tab, or
+   under **Sign in as** when you clone.
 2. **Open or clone a repository:** **Open a repository…** picks a folder already on your computer.
    **Clone a repository…** takes any address, or lets you pick from your connected accounts. It clones
    into the folder you last used, or always into one you set under **Settings → Git → Clone into**
@@ -318,6 +328,8 @@ own settings live here:
   that points at a specific `git` executable, optional `oauthClients` (see below), and everything you
   set in **Settings** (theme, tools, custom actions, issue links, templates, workspaces).
 - `accounts.json`: which services you've connected (server, username). It never contains tokens.
+- `account-routes.json`: where a server has several accounts, which one each repository uses: the ones
+  you picked, and the ones the service was asked about. Addresses and account IDs only, no tokens.
 - `secrets.json`: account tokens (and the refresh tokens of browser sign-ins), your AI API key and
   answers you chose to remember, encrypted with Windows DPAPI, the macOS Keychain or the Linux keyring
   (GNOME Keyring or KWallet; without one, nothing is saved). They can't be read on another computer
@@ -383,11 +395,20 @@ Go to **Branches → Forget all**, then retry. GitLantern will ask again.
 
 **"The service rejected this token"**<br>
 The token was copied incompletely or has expired. Create a new one from the link in the **Accounts**
-dialog and connect again: it replaces the old one.
+dialog and connect again: a new token for the same username replaces the old one.
 
 **Push fails with "Authentication failed" on a connected server**<br>
 The token is missing a permission (the dialog lists the ones each service needs) or was revoked.
 Reconnect the account with a fresh token.
+
+**Push or clone fails with "Repository not found" or "Permission denied", and I have several accounts**<br>
+The repository is signed in with an account that can't use it. Open the **Remotes** tab and pick the
+right account next to **Signed in as** (or under **Sign in as** in the clone dialog). **Automatic** asks
+the service again which of your accounts can use the repository.
+
+**"Sign in with the browser" connected the account I already had**<br>
+The browser signs in whichever account it's logged in to. To add a second account on the same service,
+paste a token made in that account, or sign out of the service in your browser first.
 
 **SSH: "didn't accept your SSH key"**<br>
 Copy your public key from **Accounts → SSH key** and add it to your account's SSH key settings on that

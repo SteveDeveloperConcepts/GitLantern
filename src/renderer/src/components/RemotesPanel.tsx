@@ -10,17 +10,21 @@ interface Props {
   onAdd(name: string, url: string): void
   onSetUrl(name: string, url: string): void
   onRemove(name: string): void
+  /** Use this account for the remote's repository; null lets GitLantern work it out again. */
+  onSetAccount(name: string, accountId: string | null): void
   onConnectAccount(): void
 }
 
+/** How a remote signs in. With several accounts on its server the line ends where the account picker follows. */
 function authLine(remote: RemoteInfo): { ok: boolean; text: string } {
-  if (remote.protocol === 'ssh') return { ok: true, text: 'Uses your SSH key' }
-  if (remote.accountLogin) return { ok: true, text: `Signed in as ${remote.accountLogin}` }
+  const several = remote.accounts !== undefined
+  if (remote.protocol === 'ssh') return { ok: true, text: several ? 'Uses your SSH key · pull requests as' : 'Uses your SSH key' }
+  if (remote.accountLogin) return { ok: true, text: several ? 'Signed in as' : `Signed in as ${remote.accountLogin}` }
   if (remote.protocol === 'file') return { ok: true, text: 'Folder on this computer' }
   return { ok: false, text: 'Git will ask for a password' }
 }
 
-export function RemotesPanel({ remotes, busy, onAdd, onSetUrl, onRemove, onConnectAccount }: Props) {
+export function RemotesPanel({ remotes, busy, onAdd, onSetUrl, onRemove, onSetAccount, onConnectAccount }: Props) {
   const [dialog, setDialog] = useState<{ mode: 'add' } | { mode: 'edit'; remote: RemoteInfo } | null>(null)
 
   return (
@@ -33,6 +37,8 @@ export function RemotesPanel({ remotes, busy, onAdd, onSetUrl, onRemove, onConne
       )}
       {remotes.map((remote) => {
         const auth = authLine(remote)
+        const accounts = auth.ok ? remote.accounts : undefined
+        const current = accounts?.choices.find((a) => a.id === accounts.current)
         const switched = remote.protocol === 'ssh' ? toHttpsUrl(remote.fetchUrl) : toSshUrl(remote.fetchUrl)
         return (
           <article key={remote.name} className="remote-card">
@@ -52,6 +58,23 @@ export function RemotesPanel({ remotes, busy, onAdd, onSetUrl, onRemove, onConne
             <span className="remote-auth">
               <span className={`dot ${auth.ok ? 'ok' : 'muted'}`} />
               {auth.text}
+              {accounts && (
+                <select
+                  className="account-select"
+                  aria-label={`Account for ${remote.name}`}
+                  title="Which of your accounts this repository uses. Automatic picks the one that owns it or can push to it."
+                  value={accounts.chosen ? accounts.current : ''}
+                  disabled={busy}
+                  onChange={(event) => onSetAccount(remote.name, event.target.value || null)}
+                >
+                  <option value="">Automatic{accounts.chosen || !current ? '' : ` (${current.login})`}</option>
+                  {accounts.choices.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {account.login}
+                    </option>
+                  ))}
+                </select>
+              )}
               {!auth.ok && (
                 <button className="link" onClick={onConnectAccount}>
                   Connect account

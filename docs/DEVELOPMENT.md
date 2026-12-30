@@ -185,7 +185,8 @@ ones (`linkedWithin`). The branch and path filters run in git: `git log <branch>
 and `--parents -- <path>`, whose parent rewriting keeps the filtered graph joined up.
 
 **Pull requests.** `pullRequests.ts` takes `origin` (or the only remote), finds the connected account
-for its host (Azure DevOps' SSH host maps to dev.azure.com), and `providerApi.repoApi` turns the
+for it (Azure DevOps' SSH host maps to dev.azure.com; with several accounts on the host, see
+"Several accounts on one server" below), and `providerApi.repoApi` turns the
 remote address into the service's API path: `/repos/o/r` on GitHub and Gitea, the URL-encoded
 project path on GitLab, `/repositories/w/r` on Bitbucket, and a project-scoped URL on Azure DevOps.
 A pull request from the same repository is checked out through its remote branch; one from a fork
@@ -230,6 +231,25 @@ answers `Username for '…'` / `Password for '…'` with the account's git usern
 (`askpass/prompts.ts`). Hosts without an account keep the user's own helpers (GCM, osxkeychain). The
 token never reaches the renderer. Tests mock `fetch` for the provider APIs, so no real tokens are
 needed.
+
+**Several accounts on one server.** A host may have any number of accounts; the first in
+accounts.json is its default, and connecting a login that's already there renews it under the same
+id. The same `-c` flags also set `credential.<scheme>://<host>.useHttpPath=true`, so git's prompt
+names the repository (`Username for 'https://host/owner/repo.git'`) and askpass can tell which
+account it's for. Git LFS reads that setting too, and asks for `owner/repo.git/info/lfs`.
+`shared/remoteUrl.repoAddress` reduces all of these, and the SSH form, to one `host` + `owner/repo`.
+`AccountStore.pick` then chooses, in order: the account the user picked for the repository, the one
+the address names (`https://user@host/…`), the one whose login or organization is the repository's
+owner, the one the service said can use it, the one last picked for another repository of the same
+owner, and the default. Where only the last two are left, `AccountStore.resolve` asks the service
+first (`providerApi.repoAccess`: GitHub, Gitea, GitLab, and Bitbucket for read access only) what each
+account may do: an account that may push wins over one that may only read, and one that can't see
+the repository is never used. A certain answer is kept in account-routes.json beside the user's
+picks; an uncertain one (a timeout, a service that can't say) stands for a minute. Answers are
+dropped for a server whenever its accounts change, picks only when their account is removed. Listing
+remotes uses `pick` and asks in the background, so it never waits for the network; the
+`accounts:changed` event tells the renderer when that settles on another account. Pull requests use
+the same account as git, for SSH remotes as well.
 
 **Rewriting history.** `history.ts` writes the whole interactive-rebase todo itself and runs `git rebase
 -i` with `GIT_SEQUENCE_EDITOR` set to `cp '<todo>'` (git runs editors through its own `sh`, Git for

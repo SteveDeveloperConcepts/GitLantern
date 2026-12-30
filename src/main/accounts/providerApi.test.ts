@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createPullRequest, listPullRequests, listRepos, repoApi, verifyAccount } from './providerApi'
+import { createPullRequest, listPullRequests, listRepos, repoAccess, repoApi, verifyAccount } from './providerApi'
 
 function mockFetch(routes: Record<string, unknown>, status = 200) {
   const calls: { url: string; headers: Record<string, string> }[] = []
@@ -193,5 +193,42 @@ describe('pull requests', () => {
     await expect(createPullRequest(account, 't', 'git@bitbucket.org:team/api.git', input)).rejects.toThrow(
       'The service answered 400 Bad Request. There are no changes to be pulled'
     )
+  })
+})
+
+describe('repoAccess', () => {
+  const github = { provider: 'github' as const, host: 'github.com' }
+
+  it('tells an account that may push from one that may only read', async () => {
+    const calls = mockFetch({
+      'https://api.github.com/repos/acme/web': { permissions: { pull: true, push: true } },
+      'https://api.github.com/repos/oss/lib': { permissions: { pull: true, push: false } },
+      'https://gitlab.com/api/v4/projects/team%2Fsub%2Fapi': { permissions: { project_access: null, group_access: { access_level: 30 } } },
+      'https://gitlab.com/api/v4/projects/team%2Fdocs': { permissions: { project_access: { access_level: 20 }, group_access: null } },
+      'https://api.bitbucket.org/2.0/repositories/team/api': { full_name: 'team/api' }
+    })
+    expect(await repoAccess(github, 't', 'https://github.com/acme/web')).toBe('write')
+    expect(calls[0]?.url).toBe('https://api.github.com/repos/acme/web')
+    expect(await repoAccess(github, 't', 'git@github.com:oss/lib.git')).toBe('read')
+    const gitlab = { provider: 'gitlab' as const, host: 'gitlab.com' }
+    expect(await repoAccess(gitlab, 't', 'https://gitlab.com/team/sub/api.git')).toBe('write')
+    expect(await repoAccess(gitlab, 't', 'https://gitlab.com/team/docs')).toBe('read')
+    // Bitbucket's answer doesn't say who may push.
+    expect(await repoAccess({ provider: 'bitbucket', host: 'bitbucket.org', email: 'me@x.dev' }, 't', 'https://bitbucket.org/team/api')).toBe('read')
+  })
+
+  it('says none when the service refuses, and nothing when it can’t tell', async () => {
+    mockFetch({}, 404)
+    expect(await repoAccess(github, 't', 'https://github.com/acme/secret')).toBe('none')
+    mockFetch({}, 500)
+    expect(await repoAccess(github, 't', 'https://github.com/acme/web')).toBeNull()
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    expect(await repoAccess(github, 't', 'https://github.com/acme/web')).toBeNull()
+    // No request at all where there's no such call, or no repository in the address.
+    const calls = mockFetch({})
+    expect(await repoAccess({ provider: 'azure', host: 'dev.azure.com', organization: 'contoso' }, 't', 'https://dev.azure.com/contoso/web/_git/site')).toBeNull()
+    expect(await repoAccess({ provider: 'generic', host: 'git.example.com' }, 't', 'https://git.example.com/a/b.git')).toBeNull()
+    expect(await repoAccess(github, 't', 'https://github.com/acme')).toBeNull()
+    expect(calls).toEqual([])
   })
 })

@@ -52,6 +52,8 @@ export function setAccountHosts(provider: () => ReadonlySet<string>): void {
 /**
  * For servers with a connected account, clear git's credential helpers so the request falls
  * through to askpass, which answers with the account's token instead of a stale saved password.
+ * git is also told to name the repository in its prompt, not just the server, which is what lets
+ * askpass choose between several accounts on one server.
  */
 export function credentialArgs(urls: string[]): string[] {
   const hosts = accountHosts()
@@ -61,7 +63,7 @@ export function credentialArgs(urls: string[]): string[] {
     const host = parseRemoteUrl(url)?.host
     if (origin && host && hosts.has(host)) origins.add(origin)
   }
-  return [...origins].flatMap((origin) => ['-c', `credential.${origin}.helper=`])
+  return [...origins].flatMap((origin) => ['-c', `credential.${origin}.helper=`, '-c', `credential.${origin}.useHttpPath=true`])
 }
 
 /** Validate an address before it reaches git, so it can't be read as an option. */

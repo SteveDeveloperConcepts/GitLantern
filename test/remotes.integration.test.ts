@@ -73,7 +73,16 @@ describe('remotes, clone and connection tests', () => {
         'git@github.com:a/b.git',
         'https://gitlab.com/x.git'
       ])
-    ).toEqual(['-c', 'credential.https://github.com.helper=', '-c', 'credential.https://git.example.com:8443.helper='])
+    ).toEqual([
+      '-c',
+      'credential.https://github.com.helper=',
+      '-c',
+      'credential.https://github.com.useHttpPath=true',
+      '-c',
+      'credential.https://git.example.com:8443.helper=',
+      '-c',
+      'credential.https://git.example.com:8443.useHttpPath=true'
+    ])
     commands.setAccountHosts(() => new Set())
   })
 })

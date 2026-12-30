@@ -1224,6 +1224,35 @@ button.link.danger {
   font-size: 12px;
   color: var(--text-dim);
 }
+.remote-auth {
+  flex-wrap: wrap;
+}
+/* Which of a server's several accounts a remote or a clone uses. */
+.account-select {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.account-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.account-pick select {
+  width: auto;
+  min-height: 28px;
+  font-size: 12px;
+}
+.account-default {
+  margin-left: 8px;
+  font-weight: 400;
+}
 .remote-actions {
   display: flex;
   flex-wrap: wrap;

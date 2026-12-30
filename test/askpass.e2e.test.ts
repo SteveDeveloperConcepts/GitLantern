@@ -74,6 +74,17 @@ describe.skipIf(!fs.existsSync(helper)).each(cases)('askpass round trip over %s 
     expect(prompts).toEqual(["Username for 'https://example.com': ", "Password for 'https://alice@example.com': "])
   })
 
+  it('is told which repository a prompt is for, when git is asked to say', async () => {
+    prompts.length = 0
+    // What credentialArgs adds for a server with an account: how one of several accounts there is chosen.
+    await runGit(['-c', 'credential.helper=', '-c', 'credential.https://example.com.useHttpPath=true', 'credential', 'fill'], {
+      cwd: os.tmpdir(),
+      env,
+      stdin: 'protocol=https\nhost=example.com\npath=acme/web.git\n\n'
+    })
+    expect(prompts).toEqual(["Username for 'https://example.com/acme/web.git': ", "Password for 'https://alice@example.com/acme/web.git': "])
+  })
+
   it('rejects a helper that presents the wrong token', async () => {
     prompts.length = 0
     await expect(credentialFill({ ...env, GITLANTERN_ASKPASS_TOKEN: 'wrong' })).rejects.toThrow()
